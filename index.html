@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finanças Pro v7 - Categorias Expandidas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #1e293b; }
+        .glass-card { background: white; border: 1px solid #e2e8f0; }
+        input, select, textarea { outline: none; border: 1px solid #cbd5e1; transition: all 0.2s; }
+        input:focus, select:focus, textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+        .btn-action { transition: transform 0.1s; }
+        .btn-action:active { transform: scale(0.95); }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+
+    <div class="max-w-[1300px] mx-auto">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Finanças <span class="text-blue-600">Pro</span></h1>
+                <p class="text-slate-500 text-sm font-medium">Gestão Inteligente & Categorias Personalizadas</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <div class="flex items-center gap-2 bg-white p-2 rounded-xl shadow-sm border">
+                    <label class="font-bold text-slate-400 text-[10px] uppercase ml-2">Mês:</label>
+                    <input type="month" id="monthSelect" onchange="updateUI()" class="border-none font-bold text-blue-600 cursor-pointer bg-transparent text-sm">
+                </div>
+                <div class="flex items-center gap-2 bg-white p-2 rounded-xl shadow-sm border">
+                    <label class="font-bold text-slate-400 text-[10px] uppercase ml-2">Filtrar Categoria:</label>
+                    <select id="filterCategory" onchange="updateUI()" class="border-none font-bold text-emerald-600 cursor-pointer bg-transparent text-sm max-w-[150px]">
+                        <option value="all">Todas</option>
+                        <option value="Salário">Salário</option>
+                        <option value="Renda Extra">Renda Extra</option>
+                        <option value="Diária">Diária</option>
+                        <option value="Lote">Lote</option>
+                        <option value="Impostos">Impostos</option>
+                        <option value="Empréstimo">Empréstimo</option>
+                        <option value="Consignado">Consignado</option>
+                        <option value="Loja">Loja</option>
+                        <option value="Gás">Gás</option>
+                        <option value="Fazenda">Fazenda</option>
+                        <option value="Rancho">Rancho</option>
+                        <option value="Viagem">Viagem</option>
+                        <option value="Reforma ou Construção">Reforma/Construção</option>
+                        <option value="Alimentação">Alimentação</option>
+                        <option value="Cartão de Crédito">Cartão de Crédito</option>
+                        <option value="Energia">Energia</option>
+                        <option value="Internet">Internet</option>
+                        <option value="Transporte">Transporte</option>
+                        <option value="Saúde">Saúde</option>
+                        <option value="Outros">Personalizados (Outros)</option>
+                    </select>
+                </div>
+                <button onclick="generatePDF()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 shadow-lg transition-all">
+                    Relatório PDF
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div class="glass-card p-4 rounded-2xl shadow-sm border-b-4 border-green-500">
+                <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Entradas (Filtro)</span>
+                <div id="resIncome" class="text-xl font-bold text-green-600 mt-1">R$ 0,00</div>
+            </div>
+            <div class="glass-card p-4 rounded-2xl shadow-sm border-b-4 border-red-500">
+                <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Saídas (Filtro)</span>
+                <div id="resExpense" class="text-xl font-bold text-red-600 mt-1">R$ 0,00</div>
+            </div>
+            <div class="glass-card p-4 rounded-2xl shadow-sm border-b-4 border-purple-500">
+                <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Saldo do Filtro</span>
+                <div id="monthBalance" class="text-xl font-bold text-purple-600 mt-1">R$ 0,00</div>
+            </div>
+            <div class="glass-card p-4 rounded-2xl shadow-sm border-b-4 border-blue-500">
+                <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Saldo Geral Total</span>
+                <div id="totalBalance" class="text-xl font-bold text-blue-600 mt-1">R$ 0,00</div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <aside class="lg:col-span-4 space-y-6">
+                <div class="glass-card p-6 rounded-2xl shadow-sm">
+                    <h2 id="formTitle" class="text-lg font-bold mb-5 text-slate-700 flex items-center gap-2">
+                        <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span>
+                        Novo Lançamento
+                    </h2>
+                    <input type="hidden" id="editId">
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Descrição</label>
+                            <input type="text" id="desc" class="w-full p-2.5 rounded-xl text-sm" placeholder="Ex: Pagamento Internet">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Categoria</label>
+                            <select id="category" onchange="toggleCustomCategory()" class="w-full p-2.5 rounded-xl text-sm bg-white">
+                                <optgroup label="Renda">
+                                    <option value="Salário">💰 Salário</option>
+                                    <option value="Renda Extra">💸 Renda Extra</option>
+                                    <option value="Diária">☀️ Diária</option>
+                                </optgroup>
+                                <optgroup label="Compromissos">
+                                    <option value="Lote">🏗️ Lote</option>
+                                    <option value="Impostos">🏛️ Impostos</option>
+                                    <option value="Empréstimo">🏦 Empréstimo</option>
+                                    <option value="Consignado">📉 Consignado</option>
+                                    <option value="Loja">🛍️ Loja</option>
+                                </optgroup>
+                                <optgroup label="Casa & Vida">
+                                    <option value="Gás">🔥 Gás</option>
+                                    <option value="Fazenda">🚜 Fazenda</option>
+                                    <option value="Rancho">🏡 Rancho</option>
+                                    <option value="Viagem">✈️ Viagem</option>
+                                    <option value="Reforma ou Construção">🛠️ Reforma ou Construção</option>
+                                    <option value="Alimentação">🍴 Alimentação</option>
+                                    <option value="Cartão de Crédito">💳 Cartão de Crédito</option>
+                                    <option value="Energia">⚡ Energia</option>
+                                    <option value="Internet">🌐 Internet</option>
+                                    <option value="Transporte">🚗 Transporte</option>
+                                    <option value="Saúde">🏥 Saúde</option>
+                                </optgroup>
+                                <option value="Outros">📦 Outros (Personalizar)</option>
+                            </select>
+                        </div>
+
+                        <div id="customCategoryContainer" class="hidden animate-pulse">
+                            <label class="block text-[10px] font-bold text-blue-600 uppercase mb-1">Nome da Nova Categoria</label>
+                            <input type="text" id="customCategory" class="w-full p-2.5 rounded-xl text-sm border-blue-200 bg-blue-50" placeholder="Digite o nome aqui...">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Valor (R$)</label>
+                                <input type="number" id="amount" step="0.01" class="w-full p-2.5 rounded-xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Data</label>
+                                <input type="date" id="date" class="w-full p-2.5 rounded-xl text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Tipo</label>
+                            <select id="type" class="w-full p-2.5 rounded-xl text-sm bg-white font-bold">
+                                <option value="income" class="text-green-600">Entrada (+)</option>
+                                <option value="expense" class="text-red-600">Saída (-)</option>
+                            </select>
+                        </div>
+                        
+                        <div id="recurrentContainer" class="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" id="isRecurrent" class="w-4 h-4 text-blue-600 rounded">
+                                <span class="text-xs font-bold text-slate-600">Repetir lançamentos?</span>
+                            </label>
+                            <div id="recurrentOptions" class="hidden mt-3">
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Qtd. de meses extras:</label>
+                                <input type="number" id="recurrentMonths" min="1" value="1" class="w-full p-2 text-sm rounded-lg border">
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button id="btnSave" onclick="saveTransaction()" class="flex-1 bg-slate-900 text-white p-3 rounded-xl font-bold hover:bg-blue-600 transition btn-action shadow-lg">
+                                Salvar
+                            </button>
+                            <button id="btnCancel" onclick="cancelEdit()" class="hidden flex-1 bg-slate-200 text-slate-600 p-3 rounded-xl font-bold hover:bg-slate-300 transition">
+                                Parar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <main class="lg:col-span-8">
+                <div class="glass-card rounded-2xl shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table id="financeTable" class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="text-[10px] uppercase tracking-tighter text-slate-400 bg-slate-50">
+                                    <th class="p-4 border-b font-extrabold">Data</th>
+                                    <th class="p-4 border-b font-extrabold">Descrição / Categoria</th>
+                                    <th class="p-4 border-b font-extrabold text-right">Valor</th>
+                                    <th class="p-4 border-b font-extrabold text-right">Acumulado</th>
+                                    <th class="p-4 border-b font-extrabold text-center">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionList" class="text-sm divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        let transactions = JSON.parse(localStorage.getItem('finances_v7_data')) || [];
+
+        const monthInput = document.getElementById('monthSelect');
+        const dateInput = document.getElementById('date');
+        const filterCategory = document.getElementById('filterCategory');
+        const now = new Date();
+        
+        monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        dateInput.value = now.toISOString().split('T')[0];
+
+        document.getElementById('isRecurrent').addEventListener('change', (e) => {
+            document.getElementById('recurrentOptions').style.display = e.target.checked ? 'block' : 'none';
+        });
+
+        function toggleCustomCategory() {
+            const cat = document.getElementById('category').value;
+            const container = document.getElementById('customCategoryContainer');
+            container.style.display = (cat === 'Outros') ? 'block' : 'none';
+        }
+
+        function saveTransaction() {
+            const id = document.getElementById('editId').value;
+            const desc = document.getElementById('desc').value;
+            let category = document.getElementById('category').value;
+            const customCat = document.getElementById('customCategory').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const date = document.getElementById('date').value;
+            const type = document.getElementById('type').value;
+            const isRecurrent = document.getElementById('isRecurrent').checked;
+            const numMonths = parseInt(document.getElementById('recurrentMonths').value);
+
+            // Se for outros, usa o nome personalizado
+            if (category === 'Outros' && customCat.trim() !== "") {
+                category = customCat;
+            }
+
+            if (!desc || isNaN(amount) || !date) return alert("Preencha os campos obrigatórios!");
+
+            if (id) {
+                const index = transactions.findIndex(t => t.id == id);
+                transactions[index] = { ...transactions[index], desc, category, amount, date, type };
+            } else {
+                if (isRecurrent && numMonths > 0) {
+                    for (let i = 0; i <= numMonths; i++) {
+                        const recDate = new Date(date + "T00:00:00");
+                        recDate.setMonth(recDate.getMonth() + i);
+                        transactions.push({
+                            id: Date.now() + i,
+                            desc: i === 0 ? desc : `${desc} (${i}/${numMonths})`,
+                            category, amount, date: recDate.toISOString().split('T')[0], type
+                        });
+                    }
+                } else {
+                    transactions.push({ id: Date.now(), desc, category, amount, date, type });
+                }
+            }
+            saveAndRefresh();
+            cancelEdit();
+        }
+
+        function editTransaction(id) {
+            const t = transactions.find(t => t.id == id);
+            document.getElementById('editId').value = t.id;
+            document.getElementById('desc').value = t.desc;
+            
+            // Lógica para carregar categoria no edit
+            const selectCat = document.getElementById('category');
+            const exists = Array.from(selectCat.options).some(opt => opt.value === t.category);
+            
+            if (exists) {
+                selectCat.value = t.category;
+                document.getElementById('customCategoryContainer').style.display = 'none';
+            } else {
+                selectCat.value = 'Outros';
+                document.getElementById('customCategory').value = t.category;
+                document.getElementById('customCategoryContainer').style.display = 'block';
+            }
+
+            document.getElementById('amount').value = t.amount;
+            document.getElementById('date').value = t.date;
+            document.getElementById('type').value = t.type;
+            document.getElementById('formTitle').innerText = "Editar Registro";
+            document.getElementById('btnSave').innerText = "Atualizar";
+            document.getElementById('btnCancel').classList.remove('hidden');
+            document.getElementById('recurrentContainer').classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            document.getElementById('editId').value = '';
+            document.getElementById('formTitle').innerText = "Novo Lançamento";
+            document.getElementById('btnSave').innerText = "Salvar";
+            document.getElementById('btnCancel').classList.add('hidden');
+            document.getElementById('recurrentContainer').classList.remove('hidden');
+            document.getElementById('desc').value = '';
+            document.getElementById('amount').value = '';
+            document.getElementById('customCategory').value = '';
+            document.getElementById('customCategoryContainer').style.display = 'none';
+            document.getElementById('category').selectedIndex = 0;
+            document.getElementById('date').value = now.toISOString().split('T')[0];
+        }
+
+        function deleteTransaction(id) {
+            if(confirm("Excluir este registro?")) {
+                transactions = transactions.filter(t => t.id != id);
+                saveAndRefresh();
+            }
+        }
+
+        function saveAndRefresh() {
+            localStorage.setItem('finances_v7_data', JSON.stringify(transactions));
+            updateUI();
+        }
+
+        function formatCurrency(val) {
+            return val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function updateUI() {
+            const selectedMonth = monthInput.value;
+            const selectedCat = filterCategory.value;
+            const listElement = document.getElementById('transactionList');
+            const sortedAll = [...transactions].sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            listElement.innerHTML = '';
+            let runningBalance = 0; 
+            let filteredIn = 0; 
+            let filteredOut = 0;
+
+            // Lista de categorias fixas para o filtro de "Outros"
+            const fixedCategories = ["Salário", "Renda Extra", "Diária", "Lote", "Impostos", "Empréstimo", "Consignado", "Loja", "Gás", "Fazenda", "Rancho", "Viagem", "Reforma ou Construção", "Alimentação", "Cartão de Crédito", "Energia", "Internet", "Transporte", "Saúde"];
+
+            sortedAll.forEach(t => {
+                const isIncome = t.type === 'income';
+                const itemAmount = isIncome ? t.amount : -t.amount;
+                runningBalance += itemAmount;
+
+                const matchMonth = t.date.startsWith(selectedMonth);
+                
+                // Lógica de Filtro
+                let matchCategory = false;
+                if (selectedCat === 'all') {
+                    matchCategory = true;
+                } else if (selectedCat === 'Outros') {
+                    // Se o filtro for 'Outros', mostra tudo que NÃO está na lista fixa
+                    matchCategory = !fixedCategories.includes(t.category);
+                } else {
+                    matchCategory = (t.category === selectedCat);
+                }
+
+                if (matchMonth && matchCategory) {
+                    if (isIncome) filteredIn += t.amount; else filteredOut += t.amount;
+
+                    const row = `
+                        <tr class="hover:bg-slate-50 transition group">
+                            <td class="p-4 text-slate-500 font-medium">${t.date.split('-').reverse().join('/')}</td>
+                            <td class="p-4">
+                                <div class="font-bold text-slate-700">${t.desc}</div>
+                                <div class="text-[10px] text-blue-500 font-bold uppercase">${t.category}</div>
+                            </td>
+                            <td class="p-4 text-right font-bold ${isIncome ? 'text-green-600' : 'text-red-600'}">
+                                ${isIncome ? '+' : '-'} ${formatCurrency(t.amount)}
+                            </td>
+                            <td class="p-4 text-right font-black ${runningBalance >= 0 ? 'text-slate-900' : 'text-red-500'}">
+                                ${formatCurrency(runningBalance)}
+                            </td>
+                            <td class="p-4 text-center">
+                                <div class="flex justify-center gap-1 opacity-0 group-hover:opacity-100 transition">
+                                    <button onclick="editTransaction(${t.id})" class="p-1.5 rounded-lg hover:bg-blue-100">✏️</button>
+                                    <button onclick="deleteTransaction(${t.id})" class="p-1.5 rounded-lg hover:bg-red-100">🗑️</button>
+                                </div>
+                            </td>
+                        </tr>`;
+                    listElement.innerHTML += row;
+                }
+            });
+
+            const fBalance = filteredIn - filteredOut;
+            document.getElementById('resIncome').innerText = `R$ ${formatCurrency(filteredIn)}`;
+            document.getElementById('resExpense').innerText = `R$ ${formatCurrency(filteredOut)}`;
+            document.getElementById('monthBalance').innerText = `R$ ${formatCurrency(fBalance)}`;
+            document.getElementById('totalBalance').innerText = `R$ ${formatCurrency(runningBalance)}`;
+            
+            document.getElementById('monthBalance').style.color = fBalance >= 0 ? '#9333ea' : '#dc2626';
+            document.getElementById('totalBalance').style.color = runningBalance >= 0 ? '#2563eb' : '#dc2626';
+        }
+
+        async function generatePDF() {
+            const doc = new jsPDF('p', 'mm', 'a4');
+            const selectedMonth = monthInput.value;
+            const selectedCat = filterCategory.value;
+            
+            doc.setFontSize(16);
+            doc.text(`EXTRATO: ${selectedMonth} | CAT: ${selectedCat.toUpperCase()}`, 14, 20);
+            
+            const tableData = [];
+            let running = 0;
+            const fixedCategories = ["Salário", "Renda Extra", "Diária", "Lote", "Impostos", "Empréstimo", "Consignado", "Loja", "Gás", "Fazenda", "Rancho", "Viagem", "Reforma ou Construção", "Alimentação", "Cartão de Crédito", "Energia", "Internet", "Transporte", "Saúde"];
+
+            [...transactions].sort((a,b) => new Date(a.date) - new Date(b.date)).forEach(t => {
+                const isIncome = t.type === 'income';
+                running += (isIncome ? t.amount : -t.amount);
+                
+                let matchCategory = (selectedCat === 'all' || t.category === selectedCat);
+                if (selectedCat === 'Outros') matchCategory = !fixedCategories.includes(t.category);
+
+                if (t.date.startsWith(selectedMonth) && matchCategory) {
+                    tableData.push([
+                        t.date.split('-').reverse().join('/'),
+                        t.desc,
+                        t.category,
+                        isIncome ? formatCurrency(t.amount) : '-',
+                        !isIncome ? formatCurrency(t.amount) : '-',
+                        formatCurrency(running)
+                    ]);
+                }
+            });
+
+            doc.autoTable({
+                startY: 30,
+                head: [['DATA', 'DESCRIÇÃO', 'CATEGORIA', 'ENTRADA', 'SAÍDA', 'SALDO']],
+                body: tableData,
+                headStyles: { fillColor: [15, 23, 42] }
+            });
+            doc.save(`Financas_${selectedMonth}_${selectedCat}.pdf`);
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
